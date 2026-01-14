@@ -83,11 +83,9 @@ const App = () => {
       </header>
 
       <main className="flex-1 max-w-4xl w-full mx-auto p-4 md:p-8">
-        {activeTab === 'timer' && (
-          <div className="animate-in fade-in duration-500">
-            <PomodoroTimer settings={settings} onComplete={handleSessionComplete} />
-          </div>
-        )}
+        <div className={activeTab === 'timer' ? 'animate-in fade-in duration-500' : 'hidden'} aria-hidden={activeTab !== 'timer'}>
+          <PomodoroTimer settings={settings} onComplete={handleSessionComplete} />
+        </div>
 
         {activeTab === 'stats' && (
           <div className="space-y-8 animate-in slide-in-from-bottom-4 duration-500">
