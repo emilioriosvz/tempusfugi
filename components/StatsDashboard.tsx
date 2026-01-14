@@ -1,34 +1,35 @@
-
-import React, { useMemo } from 'react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, PieChart, Pie } from 'recharts';
-import { Session, WeeklyStats, DEFAULT_TAGS } from '../types.js';
+import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { DEFAULT_TAGS, Session, WeeklyStats } from '../types.js';
 
 interface StatsDashboardProps {
   sessions: Session[];
 }
 
+const CHART_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#a855f7', '#64748b'];
+
+const buildStatsByTag = (sessions: Session[]): WeeklyStats[] => {
+  const totals = new Map<string, WeeklyStats>();
+
+  for (const tag of DEFAULT_TAGS) {
+    totals.set(tag.name, { tag: tag.name, count: 0, totalMinutes: 0 });
+  }
+
+  for (const session of sessions) {
+    const current = totals.get(session.tag);
+    if (current) {
+      current.count += 1;
+      current.totalMinutes += session.duration;
+      continue;
+    }
+
+    totals.set(session.tag, { tag: session.tag, count: 1, totalMinutes: session.duration });
+  }
+
+  return Array.from(totals.values()).filter(({ count }) => count > 0);
+};
+
 const StatsDashboard = ({ sessions }: StatsDashboardProps) => {
-  const stats = useMemo(() => {
-    const map = new Map<string, WeeklyStats>();
-    
-    // Initialize with all default tags
-    DEFAULT_TAGS.forEach(t => {
-      map.set(t.name, { tag: t.name, count: 0, totalMinutes: 0 });
-    });
-
-    sessions.forEach(s => {
-      const current = map.get(s.tag) || { tag: s.tag, count: 0, totalMinutes: 0 };
-      map.set(s.tag, {
-        tag: s.tag,
-        count: current.count + 1,
-        totalMinutes: current.totalMinutes + s.duration
-      });
-    });
-
-    return Array.from(map.values()).filter(v => v.count > 0);
-  }, [sessions]);
-
-  const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#a855f7', '#64748b'];
+  const stats = buildStatsByTag(sessions);
 
   if (sessions.length === 0) {
     return (
@@ -44,7 +45,6 @@ const StatsDashboard = ({ sessions }: StatsDashboardProps) => {
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-      {/* Minutes by Tag */}
       <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
         <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-6">Total Minutes Focus</h3>
         <div className="h-64">
@@ -53,13 +53,13 @@ const StatsDashboard = ({ sessions }: StatsDashboardProps) => {
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
               <XAxis dataKey="tag" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748b' }} />
               <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748b' }} />
-              <Tooltip 
+              <Tooltip
                 cursor={{ fill: '#f8fafc' }}
                 contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
               />
               <Bar dataKey="totalMinutes" radius={[4, 4, 0, 0]}>
                 {stats.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                  <Cell key={entry.tag} fill={CHART_COLORS[index % CHART_COLORS.length]} />
                 ))}
               </Bar>
             </BarChart>
@@ -67,7 +67,6 @@ const StatsDashboard = ({ sessions }: StatsDashboardProps) => {
         </div>
       </div>
 
-      {/* Session Distribution */}
       <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
         <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-6">Session Distribution</h3>
         <div className="h-64">
@@ -84,10 +83,10 @@ const StatsDashboard = ({ sessions }: StatsDashboardProps) => {
                 paddingAngle={5}
               >
                 {stats.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                  <Cell key={entry.tag} fill={CHART_COLORS[index % CHART_COLORS.length]} />
                 ))}
               </Pie>
-              <Tooltip 
+              <Tooltip
                 contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
               />
             </PieChart>

@@ -8,6 +8,7 @@ declare module 'react' {
   export function useMemo<T>(factory: () => T, deps?: any[]): T;
   export function useCallback<T extends (...args: any[]) => any>(callback: T, deps?: any[]): T;
   export function useRef<T>(initialValue: T): { current: T };
+  export const StrictMode: any;
 
   const React: any;
   export default React;

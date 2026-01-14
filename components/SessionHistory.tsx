@@ -1,61 +1,72 @@
-
-import React from 'react';
-import { Session, DEFAULT_TAGS } from '../types.js';
+import { DEFAULT_TAGS, Session } from '../types.js';
 
 interface SessionHistoryProps {
   sessions: Session[];
   onClear: () => void;
 }
 
+const FALLBACK_TAG_COLOR = 'bg-slate-500';
+const TAG_COLOR_BY_NAME = new Map(DEFAULT_TAGS.map((tag) => [tag.name, tag.color]));
+const CSV_HEADERS = ['id', 'tag', 'duration_minutes', 'timestamp_ms', 'date_iso', 'mode'];
+
+const getTagColor = (tagName: string) => TAG_COLOR_BY_NAME.get(tagName) ?? FALLBACK_TAG_COLOR;
+
+const formatSessionTimestamp = (timestamp: number) => {
+  const date = new Date(timestamp);
+  return `${date.toLocaleDateString()} at ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+};
+
+const escapeCsvValue = (value: string | number) => {
+  const stringValue = String(value);
+  if (stringValue.includes('"') || stringValue.includes(',') || stringValue.includes('\n')) {
+    return `"${stringValue.replace(/"/g, '""')}"`;
+  }
+  return stringValue;
+};
+
+const buildCsvContent = (sessions: Session[]) => {
+  const rows = sessions.map((session) => [
+    session.id,
+    session.tag,
+    session.duration,
+    session.timestamp,
+    new Date(session.timestamp).toISOString(),
+    session.mode,
+  ]);
+
+  return [
+    CSV_HEADERS.map(escapeCsvValue).join(','),
+    ...rows.map((row) => row.map(escapeCsvValue).join(',')),
+  ].join('\n');
+};
+
+const buildCsvFilename = () => {
+  const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+  return `pomotag-sessions-${timestamp}.csv`;
+};
+
+const downloadCsv = (content: string, filename: string) => {
+  const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+};
+
 const SessionHistory = ({ sessions, onClear }: SessionHistoryProps) => {
-  const getTagColor = (tagName: string) => {
-    return DEFAULT_TAGS.find(t => t.name === tagName)?.color || 'bg-slate-500';
-  };
-
-  const escapeCsvValue = (value: string | number) => {
-    const stringValue = String(value);
-    if (stringValue.includes('"') || stringValue.includes(',') || stringValue.includes('\n')) {
-      return `"${stringValue.replace(/"/g, '""')}"`;
-    }
-    return stringValue;
-  };
-
-  const exportSessionsCsv = () => {
+  const handleExportCsv = () => {
     if (sessions.length === 0) return;
+    downloadCsv(buildCsvContent(sessions), buildCsvFilename());
+  };
 
-    const header = [
-      'id',
-      'tag',
-      'duration_minutes',
-      'timestamp_ms',
-      'date_iso',
-      'mode'
-    ];
-
-    const rows = sessions.map(session => [
-      session.id,
-      session.tag,
-      session.duration,
-      session.timestamp,
-      new Date(session.timestamp).toISOString(),
-      session.mode
-    ]);
-
-    const csvContent = [
-      header.map(escapeCsvValue).join(','),
-      ...rows.map(row => row.map(escapeCsvValue).join(','))
-    ].join('\n');
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    link.href = url;
-    link.download = `pomotag-sessions-${timestamp}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+  const handleClear = () => {
+    if (window.confirm('Clear all history?')) {
+      onClear();
+    }
   };
 
   if (sessions.length === 0) {
@@ -76,15 +87,13 @@ const SessionHistory = ({ sessions, onClear }: SessionHistoryProps) => {
         <h3 className="font-bold text-slate-800">Session History</h3>
         <div className="flex items-center gap-3">
           <button
-            onClick={exportSessionsCsv}
+            onClick={handleExportCsv}
             className="text-xs font-semibold text-slate-500 hover:text-slate-700 transition-colors"
           >
             Export CSV
           </button>
           <button
-            onClick={() => {
-              if(confirm("Clear all history?")) onClear();
-            }}
+            onClick={handleClear}
             className="text-xs font-semibold text-rose-500 hover:text-rose-600 transition-colors"
           >
             Clear All
@@ -92,15 +101,13 @@ const SessionHistory = ({ sessions, onClear }: SessionHistoryProps) => {
         </div>
       </div>
       <div className="divide-y divide-slate-50">
-        {sessions.map(session => (
+        {sessions.map((session) => (
           <div key={session.id} className="p-4 hover:bg-slate-50 transition-colors flex items-center justify-between">
             <div className="flex items-center gap-4">
               <div className={`w-2 h-10 rounded-full ${getTagColor(session.tag)}`}></div>
               <div>
                 <p className="font-semibold text-slate-800 capitalize">{session.tag}</p>
-                <p className="text-xs text-slate-400">
-                  {new Date(session.timestamp).toLocaleDateString()} at {new Date(session.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                </p>
+                <p className="text-xs text-slate-400">{formatSessionTimestamp(session.timestamp)}</p>
               </div>
             </div>
             <div className="text-right">

@@ -20,7 +20,7 @@ export const DEFAULT_SETTINGS: TimerSettings = {
 export interface Session {
   id: string;
   tag: string;
-  duration: number; // in minutes
+  duration: number;
   timestamp: number;
   mode: TimerMode;
 }

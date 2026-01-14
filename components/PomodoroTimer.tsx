@@ -1,135 +1,200 @@
-
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { TimerMode, Session, DEFAULT_TAGS, Tag, TimerSettings } from '../types.js';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { DEFAULT_TAGS, Session, Tag, TimerMode, TimerSettings } from '../types.js';
 
 interface PomodoroTimerProps {
   settings: TimerSettings;
   onComplete: (session: Session) => void;
 }
 
+type StatusBarPayload = {
+  time: string;
+  mode: TimerMode;
+  isActive: boolean;
+};
+
+const WORK_SESSIONS_PER_LONG_BREAK = 4;
+const SHORT_BREAKS_BEFORE_LONG = WORK_SESSIONS_PER_LONG_BREAK - 1;
+const CYCLE_STEPS = Array.from({ length: WORK_SESSIONS_PER_LONG_BREAK }, (_, index) => index + 1);
+const CIRCLE_CIRCUMFERENCE = 282.7;
+const ALERT_SOUND_URL = 'https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3';
+const STATUS_UPDATE_CHANNEL = 'timer:update';
+
+const MODE_LABELS: Record<TimerMode, string> = {
+  [TimerMode.WORK]: 'Work',
+  [TimerMode.SHORT_BREAK]: 'Short',
+  [TimerMode.LONG_BREAK]: 'Long',
+};
+
+const formatTime = (seconds: number) => {
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = seconds % 60;
+  return `${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`;
+};
+
+const buildSession = (mode: TimerMode, tag: Tag, durationSeconds: number): Session => ({
+  id: crypto.randomUUID(),
+  tag: tag.name,
+  duration: Math.floor(durationSeconds / 60),
+  timestamp: Date.now(),
+  mode,
+});
+
+type NextModeDecision = {
+  nextMode: TimerMode;
+  nextWorkSessionsSinceLongBreak: number;
+  notificationTitle: string;
+  notificationBody: string;
+};
+
+const getNextModeDecision = (currentMode: TimerMode, workSessionsSinceLongBreak: number): NextModeDecision => {
+  if (currentMode === TimerMode.WORK) {
+    if (workSessionsSinceLongBreak >= SHORT_BREAKS_BEFORE_LONG) {
+      return {
+        nextMode: TimerMode.LONG_BREAK,
+        nextWorkSessionsSinceLongBreak: 0,
+        notificationTitle: 'Work session finished!',
+        notificationBody: 'Time for a well-deserved Long Break.',
+      };
+    }
+
+    const nextCount = workSessionsSinceLongBreak + 1;
+    return {
+      nextMode: TimerMode.SHORT_BREAK,
+      nextWorkSessionsSinceLongBreak: nextCount,
+      notificationTitle: 'Work session finished!',
+      notificationBody: `Take a short break. Break ${nextCount} of ${SHORT_BREAKS_BEFORE_LONG}.`,
+    };
+  }
+
+  return {
+    nextMode: TimerMode.WORK,
+    nextWorkSessionsSinceLongBreak: workSessionsSinceLongBreak,
+    notificationTitle: 'Break is over!',
+    notificationBody: 'Time to get back to work. Stay focused!',
+  };
+};
+
+const getIpcRenderer = () => {
+  const electron = (window as Window & {
+    require?: (module: string) => { ipcRenderer?: { send: (channel: string, payload: StatusBarPayload) => void } };
+  }).require?.('electron');
+  return electron?.ipcRenderer;
+};
+
 const PomodoroTimer = ({ settings, onComplete }: PomodoroTimerProps) => {
   const [mode, setMode] = useState<TimerMode>(TimerMode.WORK);
   const [timeLeft, setTimeLeft] = useState(settings.workDuration * 60);
   const [isActive, setIsActive] = useState(false);
   const [selectedTag, setSelectedTag] = useState<Tag>(DEFAULT_TAGS[0]);
-  const [shortBreakCount, setShortBreakCount] = useState(0);
-  
+  const [workSessionsSinceLongBreak, setWorkSessionsSinceLongBreak] = useState(0);
   const timerRef = useRef<number | null>(null);
 
-  // Request notification permission on mount
+  const durationByMode = useMemo(
+    () => ({
+      [TimerMode.WORK]: settings.workDuration * 60,
+      [TimerMode.SHORT_BREAK]: settings.shortBreakDuration * 60,
+      [TimerMode.LONG_BREAK]: settings.longBreakDuration * 60,
+    }),
+    [settings]
+  );
+
   useEffect(() => {
+    if (typeof window === 'undefined' || !('Notification' in window)) return;
     if (Notification.permission === 'default') {
-      Notification.requestPermission();
+      Notification.requestPermission().catch(() => {});
     }
   }, []);
 
   const sendSystemNotification = useCallback((title: string, body: string) => {
-    if (Notification.permission === 'granted') {
-      const icon = new URL('./icon.png', window.location.href).toString();
-      new Notification(title, { body, icon });
+    if (typeof window === 'undefined' || !('Notification' in window)) return;
+    if (Notification.permission !== 'granted') return;
+    const icon = new URL('./icon.png', window.location.href).toString();
+    new Notification(title, { body, icon });
+  }, []);
+
+  const stopTimer = useCallback(() => {
+    setIsActive(false);
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
     }
   }, []);
 
-  const getDuration = useCallback((m: TimerMode) => {
-    switch (m) {
-      case TimerMode.WORK: return settings.workDuration * 60;
-      case TimerMode.SHORT_BREAK: return settings.shortBreakDuration * 60;
-      case TimerMode.LONG_BREAK: return settings.longBreakDuration * 60;
-      default: return 25 * 60;
-    }
-  }, [settings]);
+  const setModeAndReset = useCallback(
+    (newMode: TimerMode) => {
+      stopTimer();
+      setMode(newMode);
+      setTimeLeft(durationByMode[newMode]);
+    },
+    [durationByMode, stopTimer]
+  );
 
   useEffect(() => {
     if (!isActive) {
-      setTimeLeft(getDuration(mode));
+      setTimeLeft(durationByMode[mode]);
     }
-  }, [settings, mode, getDuration]);
-
-  const switchMode = useCallback((newMode: TimerMode) => {
-    setIsActive(false);
-    setMode(newMode);
-    setTimeLeft(getDuration(newMode));
-  }, [getDuration]);
+  }, [durationByMode, isActive, mode]);
 
   const handleTimerComplete = useCallback(() => {
-    setIsActive(false);
-    if (timerRef.current) clearInterval(timerRef.current);
-    
-    onComplete({
-      id: crypto.randomUUID(),
-      tag: selectedTag.name,
-      duration: Math.floor(getDuration(mode) / 60),
-      timestamp: Date.now(),
-      mode,
-    });
+    const session = buildSession(mode, selectedTag, durationByMode[mode]);
+    onComplete(session);
 
-    // Alert Sound
-    const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3');
+    const audio = new Audio(ALERT_SOUND_URL);
     audio.play().catch(() => {});
 
-    // Determine next mode and send notification
-    let nextMode: TimerMode;
-    let notificationTitle: string;
-    let notificationBody: string;
-
-    if (mode === TimerMode.WORK) {
-      if (shortBreakCount >= 3) {
-        setShortBreakCount(0);
-        nextMode = TimerMode.LONG_BREAK;
-        notificationTitle = "Work session finished!";
-        notificationBody = "Time for a well-deserved Long Break.";
-      } else {
-        setShortBreakCount(prev => prev + 1);
-        nextMode = TimerMode.SHORT_BREAK;
-        notificationTitle = "Work session finished!";
-        notificationBody = `Take a short break. Break ${shortBreakCount + 1} of 3.`;
-      }
-    } else {
-      nextMode = TimerMode.WORK;
-      notificationTitle = "Break is over!";
-      notificationBody = "Time to get back to work. Stay focused!";
-    }
-
-    sendSystemNotification(notificationTitle, notificationBody);
-    switchMode(nextMode);
-  }, [mode, onComplete, selectedTag, shortBreakCount, switchMode, getDuration, sendSystemNotification]);
+    const decision = getNextModeDecision(mode, workSessionsSinceLongBreak);
+    setWorkSessionsSinceLongBreak(decision.nextWorkSessionsSinceLongBreak);
+    sendSystemNotification(decision.notificationTitle, decision.notificationBody);
+    setModeAndReset(decision.nextMode);
+  }, [
+    durationByMode,
+    mode,
+    onComplete,
+    selectedTag,
+    sendSystemNotification,
+    setModeAndReset,
+    workSessionsSinceLongBreak,
+  ]);
 
   useEffect(() => {
-    if (isActive && timeLeft > 0) {
-      timerRef.current = window.setInterval(() => {
-        setTimeLeft(prev => prev - 1);
-      }, 1000);
-    } else if (timeLeft <= 0 && isActive) {
-      handleTimerComplete();
-    }
+    if (!isActive) return;
+    timerRef.current = window.setInterval(() => {
+      setTimeLeft(prev => Math.max(prev - 1, 0));
+    }, 1000);
 
     return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
     };
-  }, [isActive, timeLeft, handleTimerComplete]);
+  }, [isActive]);
 
-  const toggleTimer = () => setIsActive(!isActive);
+  useEffect(() => {
+    if (isActive && timeLeft <= 0) {
+      handleTimerComplete();
+    }
+  }, [handleTimerComplete, isActive, timeLeft]);
+
+  const toggleTimer = () => setIsActive(prev => !prev);
 
   const resetTimer = () => {
-    setIsActive(false);
-    setTimeLeft(getDuration(mode));
+    stopTimer();
+    setTimeLeft(durationByMode[mode]);
   };
 
-  const sendStatusBarUpdate = useCallback((payload: { time: string; mode: TimerMode; isActive: boolean }) => {
-    const electron = (window as any).require?.('electron');
-    if (!electron?.ipcRenderer) return;
-    electron.ipcRenderer.send('timer:update', payload);
+  const sendStatusBarUpdate = useCallback((payload: StatusBarPayload) => {
+    const ipcRenderer = getIpcRenderer();
+    if (!ipcRenderer) return;
+    ipcRenderer.send(STATUS_UPDATE_CHANNEL, payload);
   }, []);
 
-  const formatTime = (seconds: number) => {
-    const m = Math.floor(seconds / 60);
-    const s = seconds % 60;
-    return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
-  };
-
-  const totalDuration = getDuration(mode);
-  const progress = ((totalDuration - timeLeft) / totalDuration) * 100;
   const formattedTime = formatTime(timeLeft);
+  const totalDuration = durationByMode[mode];
+  const progress = totalDuration === 0
+    ? 0
+    : Math.min(100, Math.max(0, ((totalDuration - timeLeft) / totalDuration) * 100));
+  const progressOffset = CIRCLE_CIRCUMFERENCE - (progress * CIRCLE_CIRCUMFERENCE) / 100;
 
   useEffect(() => {
     sendStatusBarUpdate({ time: formattedTime, mode, isActive });
@@ -137,35 +202,32 @@ const PomodoroTimer = ({ settings, onComplete }: PomodoroTimerProps) => {
 
   return (
     <div className="flex flex-col items-center">
-      {/* Cycle Indicator */}
       <div className="mb-6 flex gap-1.5">
-        {[1, 2, 3, 4].map((step) => (
-          <div 
+        {CYCLE_STEPS.map((step) => (
+          <div
             key={step}
             className={`w-8 h-1.5 rounded-full transition-colors ${
-              step <= shortBreakCount ? 'bg-rose-500' : 'bg-slate-200'
-            } ${step === 4 ? 'w-12 border border-slate-300' : ''}`}
-            title={step === 4 ? "Next: Long Break" : `Short Break ${step}`}
+              step <= workSessionsSinceLongBreak ? 'bg-rose-500' : 'bg-slate-200'
+            } ${step === WORK_SESSIONS_PER_LONG_BREAK ? 'w-12 border border-slate-300' : ''}`}
+            title={step === WORK_SESSIONS_PER_LONG_BREAK ? 'Next: Long Break' : `Short Break ${step}`}
           />
         ))}
       </div>
 
-      {/* Mode Selector */}
       <div className="flex bg-slate-200 p-1 rounded-xl mb-12">
-        {Object.values(TimerMode).map(m => (
+        {Object.values(TimerMode).map((value) => (
           <button
-            key={m}
-            onClick={() => switchMode(m)}
+            key={value}
+            onClick={() => setModeAndReset(value)}
             className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
-              mode === m ? 'bg-white text-rose-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+              mode === value ? 'bg-white text-rose-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'
             }`}
           >
-            {m === TimerMode.WORK ? 'Work' : m === TimerMode.SHORT_BREAK ? 'Short' : 'Long'}
+            {MODE_LABELS[value]}
           </button>
         ))}
       </div>
 
-      {/* Timer Display */}
       <div className="relative w-72 h-72 md:w-80 md:h-80 flex items-center justify-center">
         <svg className="absolute inset-0 w-full h-full -rotate-90">
           <circle
@@ -183,8 +245,8 @@ const PomodoroTimer = ({ settings, onComplete }: PomodoroTimerProps) => {
               mode === TimerMode.WORK ? 'stroke-rose-500' : 'stroke-emerald-500'
             }`}
             strokeWidth="8"
-            strokeDasharray="282.7%"
-            strokeDashoffset={`${282.7 - (progress * 2.827)}%`}
+            strokeDasharray={`${CIRCLE_CIRCUMFERENCE}%`}
+            strokeDashoffset={`${progressOffset}%`}
             strokeLinecap="round"
           />
         </svg>
@@ -198,7 +260,6 @@ const PomodoroTimer = ({ settings, onComplete }: PomodoroTimerProps) => {
         </div>
       </div>
 
-      {/* Controls */}
       <div className="flex items-center gap-6 mt-12">
         <button
           onClick={resetTimer}
@@ -224,13 +285,12 @@ const PomodoroTimer = ({ settings, onComplete }: PomodoroTimerProps) => {
         </button>
       </div>
 
-      {/* Tag Selection */}
       <div className="mt-16 w-full max-w-sm">
         <label className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 block text-center">
           Current Activity Tag
         </label>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          {DEFAULT_TAGS.map(tag => (
+          {DEFAULT_TAGS.map((tag) => (
             <button
               key={tag.id}
               onClick={() => setSelectedTag(tag)}
