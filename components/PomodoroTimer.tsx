@@ -18,6 +18,7 @@ const CYCLE_STEPS = Array.from({ length: WORK_SESSIONS_PER_LONG_BREAK }, (_, ind
 const CIRCLE_CIRCUMFERENCE = 282.7;
 const ALERT_SOUND_URL = 'https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3';
 const STATUS_UPDATE_CHANNEL = 'timer:update';
+const END_SESSION_CONFIRM_MESSAGE = 'Finish the current session and save the elapsed time before switching?';
 
 const MODE_LABELS: Record<TimerMode, string> = {
   [TimerMode.WORK]: 'Work',
@@ -31,13 +32,18 @@ const formatTime = (seconds: number) => {
   return `${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`;
 };
 
-const buildSession = (mode: TimerMode, tag: Tag, durationSeconds: number): Session => ({
+const buildSession = (mode: TimerMode, tag: Tag, durationMinutes: number): Session => ({
   id: crypto.randomUUID(),
   tag: tag.name,
-  duration: Math.floor(durationSeconds / 60),
+  duration: durationMinutes,
   timestamp: Date.now(),
   mode,
 });
+
+const getElapsedSeconds = (totalDuration: number, remainingSeconds: number) => {
+  const elapsed = totalDuration - remainingSeconds;
+  return Math.min(totalDuration, Math.max(0, elapsed));
+};
 
 type NextModeDecision = {
   nextMode: TimerMode;
@@ -97,6 +103,8 @@ const PomodoroTimer = ({ settings, onComplete }: PomodoroTimerProps) => {
     }),
     [settings]
   );
+  const sessionDurationRef = useRef(durationByMode[TimerMode.WORK]);
+  const configRef = useRef({ mode: TimerMode.WORK, durationByMode });
 
   useEffect(() => {
     if (typeof window === 'undefined' || !('Notification' in window)) return;
@@ -122,22 +130,59 @@ const PomodoroTimer = ({ settings, onComplete }: PomodoroTimerProps) => {
 
   const setModeAndReset = useCallback(
     (newMode: TimerMode) => {
+      const nextDuration = durationByMode[newMode];
       stopTimer();
       setMode(newMode);
-      setTimeLeft(durationByMode[newMode]);
+      sessionDurationRef.current = nextDuration;
+      setTimeLeft(nextDuration);
     },
     [durationByMode, stopTimer]
   );
 
   useEffect(() => {
-    if (!isActive) {
-      setTimeLeft(durationByMode[mode]);
+    const configChanged =
+      configRef.current.mode !== mode || configRef.current.durationByMode !== durationByMode;
+    if (!isActive && configChanged) {
+      const nextDuration = durationByMode[mode];
+      sessionDurationRef.current = nextDuration;
+      setTimeLeft(nextDuration);
     }
+    configRef.current = { mode, durationByMode };
   }, [durationByMode, isActive, mode]);
 
+  const recordElapsedSession = useCallback(
+    (elapsedSeconds: number) => {
+      if (elapsedSeconds <= 0) return false;
+      const elapsedMinutes = Number((elapsedSeconds / 60).toFixed(2));
+      if (elapsedMinutes <= 0) return false;
+      onComplete(buildSession(mode, selectedTag, elapsedMinutes));
+      return true;
+    },
+    [mode, onComplete, selectedTag]
+  );
+
+  const getElapsedSecondsForCurrentSession = useCallback(() => {
+    return getElapsedSeconds(sessionDurationRef.current, timeLeft);
+  }, [timeLeft]);
+
+  const finalizeCurrentSession = useCallback(() => {
+    const elapsedSeconds = getElapsedSecondsForCurrentSession();
+    return recordElapsedSession(elapsedSeconds);
+  }, [getElapsedSecondsForCurrentSession, recordElapsedSession]);
+
+  const updateWorkSessionsForManualBreak = useCallback((nextMode: TimerMode) => {
+    if (nextMode === TimerMode.WORK) return;
+    setWorkSessionsSinceLongBreak((prev) => {
+      if (nextMode === TimerMode.LONG_BREAK) return 0;
+      if (nextMode === TimerMode.SHORT_BREAK) {
+        return Math.min(prev + 1, SHORT_BREAKS_BEFORE_LONG);
+      }
+      return prev;
+    });
+  }, []);
+
   const handleTimerComplete = useCallback(() => {
-    const session = buildSession(mode, selectedTag, durationByMode[mode]);
-    onComplete(session);
+    finalizeCurrentSession();
 
     const audio = new Audio(ALERT_SOUND_URL);
     audio.play().catch(() => {});
@@ -147,10 +192,8 @@ const PomodoroTimer = ({ settings, onComplete }: PomodoroTimerProps) => {
     sendSystemNotification(decision.notificationTitle, decision.notificationBody);
     setModeAndReset(decision.nextMode);
   }, [
-    durationByMode,
+    finalizeCurrentSession,
     mode,
-    onComplete,
-    selectedTag,
     sendSystemNotification,
     setModeAndReset,
     workSessionsSinceLongBreak,
@@ -180,7 +223,30 @@ const PomodoroTimer = ({ settings, onComplete }: PomodoroTimerProps) => {
 
   const resetTimer = () => {
     stopTimer();
-    setTimeLeft(durationByMode[mode]);
+    const nextDuration = durationByMode[mode];
+    sessionDurationRef.current = nextDuration;
+    setTimeLeft(nextDuration);
+  };
+
+  const confirmAndPersistIfNeeded = (nextMode: TimerMode) => {
+    const elapsedSeconds = getElapsedSecondsForCurrentSession();
+    if (elapsedSeconds <= 0) return true;
+    const shouldFinalize = window.confirm(END_SESSION_CONFIRM_MESSAGE);
+    if (!shouldFinalize) return false;
+    const didRecord = recordElapsedSession(elapsedSeconds);
+    if (didRecord && mode === TimerMode.WORK) {
+      updateWorkSessionsForManualBreak(nextMode);
+    }
+    return true;
+  };
+
+  const handleModeSelection = (nextMode: TimerMode) => {
+    if (nextMode === mode) return;
+    const shouldSwitch = confirmAndPersistIfNeeded(nextMode);
+    if (!shouldSwitch) {
+      return;
+    }
+    setModeAndReset(nextMode);
   };
 
   const sendStatusBarUpdate = useCallback((payload: StatusBarPayload) => {
@@ -190,7 +256,7 @@ const PomodoroTimer = ({ settings, onComplete }: PomodoroTimerProps) => {
   }, []);
 
   const formattedTime = formatTime(timeLeft);
-  const totalDuration = durationByMode[mode];
+  const totalDuration = sessionDurationRef.current;
   const progress = totalDuration === 0
     ? 0
     : Math.min(100, Math.max(0, ((totalDuration - timeLeft) / totalDuration) * 100));
@@ -218,7 +284,7 @@ const PomodoroTimer = ({ settings, onComplete }: PomodoroTimerProps) => {
         {Object.values(TimerMode).map((value) => (
           <button
             key={value}
-            onClick={() => setModeAndReset(value)}
+            onClick={() => handleModeSelection(value)}
             className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
               mode === value ? 'bg-white text-rose-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'
             }`}
