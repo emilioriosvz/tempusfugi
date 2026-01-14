@@ -114,6 +114,12 @@ const PomodoroTimer = ({ settings, onComplete }: PomodoroTimerProps) => {
     setTimeLeft(getDuration(mode));
   };
 
+  const sendStatusBarUpdate = useCallback((payload: { time: string; mode: TimerMode; isActive: boolean }) => {
+    const electron = (window as any).require?.('electron');
+    if (!electron?.ipcRenderer) return;
+    electron.ipcRenderer.send('timer:update', payload);
+  }, []);
+
   const formatTime = (seconds: number) => {
     const m = Math.floor(seconds / 60);
     const s = seconds % 60;
@@ -122,6 +128,11 @@ const PomodoroTimer = ({ settings, onComplete }: PomodoroTimerProps) => {
 
   const totalDuration = getDuration(mode);
   const progress = ((totalDuration - timeLeft) / totalDuration) * 100;
+  const formattedTime = formatTime(timeLeft);
+
+  useEffect(() => {
+    sendStatusBarUpdate({ time: formattedTime, mode, isActive });
+  }, [formattedTime, mode, isActive, sendStatusBarUpdate]);
 
   return (
     <div className="flex flex-col items-center">
@@ -178,7 +189,7 @@ const PomodoroTimer = ({ settings, onComplete }: PomodoroTimerProps) => {
         </svg>
         <div className="text-center z-10">
           <span className="text-6xl md:text-7xl font-black text-slate-800 tabular-nums">
-            {formatTime(timeLeft)}
+            {formattedTime}
           </span>
           <p className="text-slate-400 font-medium mt-2 uppercase tracking-widest text-xs">
             {isActive ? 'Focusing...' : 'Paused'}
