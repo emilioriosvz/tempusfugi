@@ -1,0 +1,39 @@
+{
+  "name": "pomotag",
+  "version": "1.0.0",
+  "description": "A tagged Pomodoro timer application with AI insights.",
+  "main": "main.js",
+  "scripts": {
+    "build:renderer": "tsc -p tsconfig.json",
+    "start": "npm run build:renderer && electron .",
+    "pack": "npm run build:renderer && electron-builder --dir",
+    "dist": "npm run build:renderer && electron-builder"
+  },
+  "author": "PomoTag Engineer",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.3",
+    "typescript": "^5.5.4"
+  },
+  "build": {
+    "appId": "com.pomotag.app",
+    "productName": "PomoTag",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "**/*",
+      "!dist/*"
+    ],
+    "mac": {
+      "category": "public.app-category.productivity"
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "linux": {
+      "target": "AppImage"
+    }
+  }
+}

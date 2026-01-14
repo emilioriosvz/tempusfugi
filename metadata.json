@@ -1,0 +1,8 @@
+
+{
+  "name": "PomoTag - Intelligent Pomodoro Manager",
+  "description": "A feature-rich Pomodoro timer with session tagging to help you manage work and study time effectively.",
+  "requestFramePermissions": [
+    "notifications"
+  ]
+}
