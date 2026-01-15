@@ -247,7 +247,7 @@ const SessionHistory = ({ sessions, tags, onClear, onImport }: SessionHistoryPro
           </button>
           <button
             onClick={handleClear}
-            className="text-xs font-semibold text-rose-500 hover:text-rose-600 transition-colors"
+            className="text-xs font-semibold text-slate-900 hover:text-slate-700 transition-colors"
           >
             Clear All
           </button>

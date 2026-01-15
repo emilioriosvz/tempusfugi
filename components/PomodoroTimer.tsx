@@ -287,7 +287,7 @@ const PomodoroTimer = ({ settings, tags, onComplete }: PomodoroTimerProps) => {
           <div
             key={step}
             className={`w-8 h-1.5 rounded-full transition-colors ${
-              step <= workSessionsSinceLongBreak ? 'bg-rose-500' : 'bg-slate-200'
+              step <= workSessionsSinceLongBreak ? 'bg-slate-900' : 'bg-slate-200'
             } ${step === WORK_SESSIONS_PER_LONG_BREAK ? 'w-12 border border-slate-300' : ''}`}
             title={step === WORK_SESSIONS_PER_LONG_BREAK ? 'Next: Long Break' : `Short Break ${step}`}
           />
@@ -300,7 +300,7 @@ const PomodoroTimer = ({ settings, tags, onComplete }: PomodoroTimerProps) => {
             key={value}
             onClick={() => handleModeSelection(value)}
             className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
-              mode === value ? 'bg-white text-rose-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+              mode === value ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
             }`}
           >
             {MODE_LABELS[value]}
@@ -322,7 +322,7 @@ const PomodoroTimer = ({ settings, tags, onComplete }: PomodoroTimerProps) => {
             cy="50%"
             r="45%"
             className={`fill-none transition-all duration-1000 ${
-              mode === TimerMode.WORK ? 'stroke-rose-500' : 'stroke-emerald-500'
+              mode === TimerMode.WORK ? 'stroke-slate-900' : 'stroke-emerald-500'
             }`}
             strokeWidth="8"
             strokeDasharray={`${CIRCLE_CIRCUMFERENCE}%`}
@@ -351,7 +351,7 @@ const PomodoroTimer = ({ settings, tags, onComplete }: PomodoroTimerProps) => {
         <button
           onClick={toggleTimer}
           className={`w-20 h-20 rounded-full flex items-center justify-center text-white text-2xl shadow-xl transition-transform active:scale-95 ${
-            mode === TimerMode.WORK ? 'bg-rose-500 hover:bg-rose-600' : 'bg-emerald-500 hover:bg-emerald-600'
+            mode === TimerMode.WORK ? 'bg-slate-900 hover:bg-slate-800' : 'bg-emerald-500 hover:bg-emerald-600'
           }`}
         >
           <i className={`fas ${isActive ? 'fa-pause' : 'fa-play ml-1'}`}></i>

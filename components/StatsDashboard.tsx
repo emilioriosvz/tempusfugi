@@ -169,7 +169,7 @@ const StatsDashboard = ({ sessions, tags }: StatsDashboardProps) => {
               type="date"
               value={startDate}
               onChange={(event) => setStartDate(event.target.value)}
-              className="px-3 py-2 border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-transparent"
+              className="px-3 py-2 border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent"
             />
           </div>
           <div className="flex flex-col gap-2">
@@ -178,7 +178,7 @@ const StatsDashboard = ({ sessions, tags }: StatsDashboardProps) => {
               type="date"
               value={endDate}
               onChange={(event) => setEndDate(event.target.value)}
-              className="px-3 py-2 border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-transparent"
+              className="px-3 py-2 border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent"
             />
           </div>
           <button

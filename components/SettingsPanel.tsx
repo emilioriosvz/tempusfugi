@@ -73,7 +73,7 @@ const SettingsPanel = ({ settings, onSettingsChange, tags, onTagsChange }: Setti
               type="number"
               value={settings.workDuration}
               onChange={(event) => handleChange('workDuration', event.target.value)}
-              className="w-full px-3 py-2 border border-slate-200 rounded-lg font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-transparent"
+              className="w-full px-3 py-2 border border-slate-200 rounded-lg font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent"
             />
           </div>
 
@@ -119,12 +119,12 @@ const SettingsPanel = ({ settings, onSettingsChange, tags, onTagsChange }: Setti
                 value={tag.name}
                 onChange={(event) => handleTagNameChange(tag.id, event.target.value)}
                 onBlur={() => handleTagNameBlur(tag.id)}
-                className="flex-1 px-3 py-2 border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-transparent"
+                className="flex-1 px-3 py-2 border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent"
               />
               <select
                 value={tag.color}
                 onChange={(event) => handleTagColorChange(tag.id, event.target.value)}
-                className="px-3 py-2 border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-transparent"
+                className="px-3 py-2 border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent"
               >
                 {TAG_COLOR_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -138,7 +138,7 @@ const SettingsPanel = ({ settings, onSettingsChange, tags, onTagsChange }: Setti
                 className={`text-xs font-semibold transition-colors ${
                   tags.length <= 1
                     ? 'text-slate-300 cursor-not-allowed'
-                    : 'text-rose-500 hover:text-rose-600'
+                    : 'text-slate-900 hover:text-slate-700'
                 }`}
               >
                 Remove
