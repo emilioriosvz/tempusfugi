@@ -1,7 +1,7 @@
 {
   "name": "tempus-fugi",
   "version": "1.0.0",
-  "description": "A tagged Pomodoro timer application with AI insights.",
+  "description": "A tagged Pomodoro timer application.",
   "main": "main.js",
   "scripts": {
     "build:renderer": "tsc -p tsconfig.json",
