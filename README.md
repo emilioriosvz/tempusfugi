@@ -1,19 +1,10 @@
 
-# Tempus Fugi - Setup & Build Guide
+# ☠️ Tempus Fugi - Setup & Build Guide
 
-Tempus Fugi is a desktop Pomodoro manager built with React, Tailwind CSS, and Electron. It features session tagging, configurable timers, and AI-powered productivity insights via the Gemini API.
-
-## 📋 Prerequisites
-
-Before you begin, ensure you have the following installed on your machine:
-- **Node.js**: Version 18.x or higher (LTS recommended).
-- **npm**: Usually comes bundled with Node.js.
+Tempus Fugi is a desktop Pomodoro manager built with React, and Electron. It features session tagging, configurable timers.
 
 ## 🚀 Getting Started
-
 ### 1. Installation
-Extract the project files to your desired directory and run the following command to install all necessary dependencies (including Electron and Electron Builder):
-
 ```bash
 npm install
 ```
@@ -24,14 +15,6 @@ To launch the application in a window and start working:
 ```bash
 npm start
 ```
-
-### 3. API Configuration
-The application uses the Gemini API for the "Insights" tab. For the insights to work, the application expects an environment variable named `API_KEY`. 
-
-In a local development environment, you can run:
-- **Windows (Command Prompt):** `set API_KEY=your_key_here && npm start`
-- **Windows (PowerShell):** `$env:API_KEY="your_key_here"; npm start`
-- **macOS/Linux:** `API_KEY=your_key_here npm start`
 
 ## 📦 Building for Production
 
@@ -63,10 +46,6 @@ All generated binaries will be located in the `dist/` folder at the project root
 - `services/`: External integrations (Gemini API).
 - `types.ts`: TypeScript definitions and shared constants.
 - `package.json`: Manifest file containing scripts and dependencies.
-
-## 🛡 Security & Permissions
-- **Remote Content**: The app uses `esm.sh` to import React and Recharts dynamically. An active internet connection is required.
-- **Node Integration**: Enabled in `main.js` to allow the app to interact with the local filesystem (for `localStorage` persistence).
 
 ## 📝 License
 This project is licensed under the MIT License.
