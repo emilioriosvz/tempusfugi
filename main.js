@@ -52,7 +52,7 @@ const updateTrayStatus = (payload) => {
 
   if (payload.mode && typeof payload.isActive === 'boolean') {
     const stateLabel = payload.isActive ? 'Running' : 'Paused';
-    tray.setToolTip(`PomoTag - ${payload.mode} - ${stateLabel}`);
+    tray.setToolTip(`Tempus Fugi - ${payload.mode} - ${stateLabel}`);
   }
 };
 
@@ -62,10 +62,10 @@ const createTray = () => {
   trayIcons.work = createTrayIcon(trayIconSvgs.work);
   trayIcons.break = createTrayIcon(trayIconSvgs.break);
   tray = new Tray(trayIcons.work || nativeImage.createFromPath(iconPath));
-  tray.setToolTip('PomoTag');
+  tray.setToolTip('Tempus Fugi');
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: 'Show PomoTag', click: showMainWindow },
+      { label: 'Show Tempus Fugi', click: showMainWindow },
       { type: 'separator' },
       { label: 'Quit', click: () => app.quit() },
     ])

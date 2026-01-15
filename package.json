@@ -1,5 +1,5 @@
 {
-  "name": "pomotag",
+  "name": "tempus-fugi",
   "version": "1.0.0",
   "description": "A tagged Pomodoro timer application with AI insights.",
   "main": "main.js",
@@ -9,7 +9,7 @@
     "pack": "npm run build:renderer && electron-builder --dir",
     "dist": "npm run build:renderer && electron-builder"
   },
-  "author": "PomoTag Engineer",
+  "author": "Tempus Fugi Engineer",
   "license": "MIT",
   "devDependencies": {
     "electron": "^31.0.0",
@@ -17,8 +17,8 @@
     "typescript": "^5.5.4"
   },
   "build": {
-    "appId": "com.pomotag.app",
-    "productName": "PomoTag",
+    "appId": "com.tempusfugi.app",
+    "productName": "Tempus Fugi",
     "directories": {
       "output": "dist"
     },

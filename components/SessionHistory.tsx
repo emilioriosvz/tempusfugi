@@ -43,7 +43,7 @@ const buildCsvContent = (sessions: Session[]) => {
 
 const buildCsvFilename = () => {
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-  return `pomotag-sessions-${timestamp}.csv`;
+  return `tempus-fugi-sessions-${timestamp}.csv`;
 };
 
 const downloadCsv = (content: string, filename: string) => {

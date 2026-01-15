@@ -1,7 +1,7 @@
 
-# PomoTag - Setup & Build Guide
+# Tempus Fugi - Setup & Build Guide
 
-PomoTag is a desktop Pomodoro manager built with React, Tailwind CSS, and Electron. It features session tagging, configurable timers, and AI-powered productivity insights via the Gemini API.
+Tempus Fugi is a desktop Pomodoro manager built with React, Tailwind CSS, and Electron. It features session tagging, configurable timers, and AI-powered productivity insights via the Gemini API.
 
 ## 📋 Prerequisites
 
