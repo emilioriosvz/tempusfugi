@@ -257,8 +257,7 @@ const App = () => {
 
       <footer className="py-8 text-center text-slate-400 text-sm border-t border-slate-100 mt-auto">
         <p>
-          © {new Date().getFullYear()} Tempus Fugi. Work smart—do it once only.
-          once ☠️.
+          © {new Date().getFullYear()} Tempus Fugi. Work smart-do it once ☠️.
         </p>
       </footer>
     </div>
