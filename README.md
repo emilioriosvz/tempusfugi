@@ -1,5 +1,5 @@
 
-# ☠️ Tempus Fugi - Setup & Build Guide
+# ☠️ Tempus Fugi 
 
 Tempus Fugi is a desktop Pomodoro manager built with React, and Electron. It features session tagging, configurable timers.
 
