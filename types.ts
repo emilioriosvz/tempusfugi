@@ -31,6 +31,22 @@ export interface Tag {
   color: string;
 }
 
+export type TagColorOption = {
+  label: string;
+  value: string;
+};
+
+export const TAG_COLOR_OPTIONS: TagColorOption[] = [
+  { label: 'Blue', value: 'bg-blue-500' },
+  { label: 'Emerald', value: 'bg-emerald-500' },
+  { label: 'Amber', value: 'bg-amber-500' },
+  { label: 'Purple', value: 'bg-purple-500' },
+  { label: 'Rose', value: 'bg-rose-500' },
+  { label: 'Indigo', value: 'bg-indigo-500' },
+  { label: 'Teal', value: 'bg-teal-500' },
+  { label: 'Slate', value: 'bg-slate-500' },
+];
+
 export const DEFAULT_TAGS: Tag[] = [
   { id: '1', name: 'Work', color: 'bg-blue-500' },
   { id: '2', name: 'Study', color: 'bg-emerald-500' },

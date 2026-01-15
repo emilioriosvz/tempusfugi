@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DEFAULT_TAGS, Session, Tag, TimerMode, TimerSettings } from '../types.js';
+import { Session, Tag, TimerMode, TimerSettings } from '../types.js';
 
 interface PomodoroTimerProps {
   settings: TimerSettings;
+  tags: Tag[];
   onComplete: (session: Session) => void;
 }
 
@@ -19,6 +20,7 @@ const CIRCLE_CIRCUMFERENCE = 282.7;
 const ALERT_SOUND_URL = 'https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3';
 const STATUS_UPDATE_CHANNEL = 'timer:update';
 const END_SESSION_CONFIRM_MESSAGE = 'Finish the current session and save the elapsed time before switching?';
+const FALLBACK_TAG: Tag = { id: 'fallback', name: 'Focus', color: 'bg-slate-500' };
 
 const MODE_LABELS: Record<TimerMode, string> = {
   [TimerMode.WORK]: 'Work',
@@ -87,13 +89,14 @@ const getIpcRenderer = () => {
   return electron?.ipcRenderer;
 };
 
-const PomodoroTimer = ({ settings, onComplete }: PomodoroTimerProps) => {
+const PomodoroTimer = ({ settings, tags, onComplete }: PomodoroTimerProps) => {
   const [mode, setMode] = useState<TimerMode>(TimerMode.WORK);
   const [timeLeft, setTimeLeft] = useState(settings.workDuration * 60);
   const [isActive, setIsActive] = useState(false);
-  const [selectedTag, setSelectedTag] = useState<Tag>(DEFAULT_TAGS[0]);
+  const [selectedTag, setSelectedTag] = useState<Tag>(tags[0] ?? FALLBACK_TAG);
   const [workSessionsSinceLongBreak, setWorkSessionsSinceLongBreak] = useState(0);
   const timerRef = useRef<number | null>(null);
+  const availableTags = useMemo(() => (tags.length > 0 ? tags : [FALLBACK_TAG]), [tags]);
 
   const durationByMode = useMemo(
     () => ({
@@ -105,6 +108,17 @@ const PomodoroTimer = ({ settings, onComplete }: PomodoroTimerProps) => {
   );
   const sessionDurationRef = useRef(durationByMode[TimerMode.WORK]);
   const configRef = useRef({ mode: TimerMode.WORK, durationByMode });
+
+  useEffect(() => {
+    const match = availableTags.find((tag) => tag.id === selectedTag.id);
+    if (!match) {
+      setSelectedTag(availableTags[0]);
+      return;
+    }
+    if (match !== selectedTag) {
+      setSelectedTag(match);
+    }
+  }, [availableTags, selectedTag]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !('Notification' in window)) return;
@@ -356,7 +370,7 @@ const PomodoroTimer = ({ settings, onComplete }: PomodoroTimerProps) => {
           Current Activity Tag
         </label>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          {DEFAULT_TAGS.map((tag) => (
+          {availableTags.map((tag) => (
             <button
               key={tag.id}
               onClick={() => setSelectedTag(tag)}
